@@ -1915,7 +1915,9 @@
                 });
             }
             
-            exifContainer.innerHTML = badgesHtml + detailsHtml;
+            // Pás ISO / čas / clona / ohnisko se bez jediného údaje (vypnuté EXIF, video, PNG) nezobrazuje
+            const hasBadges = Boolean(e.iso || e.shutter_speed || e.aperture || e.focal_35mm || e.focal_length);
+            exifContainer.innerHTML = (hasBadges ? badgesHtml : '') + detailsHtml;
             
             if (mapContainer) {
                 if (media.gps && typeof L !== 'undefined') {
