@@ -1263,3 +1263,29 @@
     color: #d63638;
     font-weight: 600;
 }
+
+/* Odkaz „Skip to content“ v šablonách pluginu u blokového tématu (jádro ho tam nevkládá) */
+.bazantik-skip-link:focus {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 100000;
+    width: auto;
+    height: auto;
+    clip: auto;
+    clip-path: none;
+    margin: 0;
+    padding: 12px 20px;
+    background: #fff;
+    color: #1d2327;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: normal;
+    text-decoration: none;
+    border-radius: 3px;
+    box-shadow: 0 0 0 2px #1d2327;
+}
+.bazantik-album-container:focus,
+.bazantik-content-target:focus {
+    outline: none;
+}

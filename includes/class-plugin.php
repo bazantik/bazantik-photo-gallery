@@ -422,13 +422,40 @@ final class Plugin {
 		return $cache[ $area ];
 	}
 
+	/** Hlavička klasického tématu nechala otevřené <main>. */
+	private static bool $classic_nested_main = false;
+
+	/** Hlavička klasického tématu neobsahuje prvek #content (cíl skip-linku tématu). */
+	private static bool $classic_needs_content_id = false;
+
+	/** Značka obalu obsahu: <div>, pokud téma samo otevřelo <main> (dvě <main> jsou neplatné). */
+	public static function main_tag(): string {
+		return self::$classic_nested_main ? 'div' : 'main';
+	}
+
+	/** Začátek vnitřního obalu #content, jen pokud ho klasické téma nemá (cíl jeho skip-linku). */
+	public static function content_target_open(): string {
+		return self::$classic_needs_content_id ? '<div id="content" class="bazantik-content-target" tabindex="-1">' : '';
+	}
+
+	public static function content_target_close(): string {
+		return self::$classic_needs_content_id ? '</div>' : '';
+	}
+
 	/**
 	 * Hlavička stránky pro šablony pluginu. Klasické téma: get_header(). Blokové téma nemá header.php,
 	 * proto se sestaví dokument ručně a použije se část šablony „header“ tématu.
 	 */
 	public static function theme_header(): void {
 		if ( ! function_exists( 'wp_is_block_theme' ) || ! wp_is_block_theme() ) {
+			// Co hlavička klasického tématu už obsahuje: skip-link tématu (např. Avada) míří na #content
+			// a <main> nesmí být vnořené do <main> otevřeného tématem
+			ob_start();
 			get_header();
+			$header_html                    = (string) ob_get_clean();
+			self::$classic_nested_main      = preg_match_all( '/<main\b/i', $header_html ) > preg_match_all( '/<\/main\s*>/i', $header_html );
+			self::$classic_needs_content_id = ! preg_match( '/\bid\s*=\s*["\']content["\']/i', $header_html );
+			echo $header_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- výstup get_header() tématu
 			return;
 		}
 		// Hlavička se vykreslí před wp_head(), aby styly bloků použitých v ní skončily v <head>
@@ -444,6 +471,7 @@ final class Plugin {
 <body <?php body_class(); ?>>
 		<?php wp_body_open(); ?>
 <div class="wp-site-blocks">
+<a class="skip-link screen-reader-text bazantik-skip-link" href="#primary"><?php esc_html_e( 'Skip to content' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- řetězec jádra WordPressu ?></a>
 		<?php
 		echo $header_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- vykreslení bloku jádrem
 	}

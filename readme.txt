@@ -5,7 +5,7 @@ Tags: gallery, photo gallery, photography, albums, exif
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,6 +106,9 @@ Only settings, scheduled tasks and stored folder passwords are removed. Albums, 
 9. Plugin settings page.
 
 == Changelog ==
+
+= 1.0.3 =
+* Fixed: added a "Skip to content" link to album, folder and gallery pages with block themes, and fixed the skip link target with classic themes such as Avada.
 
 = 1.0.2 =
 * Changed: the ISO / shutter / aperture / focal length strip in the photo information panel is hidden when a photo has none of these values.

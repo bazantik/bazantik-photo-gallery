@@ -10,7 +10,8 @@ defined( 'ABSPATH' ) || exit;
 $bazantik_album_id = get_the_ID();
 
 ?>
-<main id="primary" class="site-main bazantik-album-container">
+<<?php echo esc_attr( \BazantikPhotoGallery\Plugin::main_tag() ); ?> id="primary" class="site-main bazantik-album-container" tabindex="-1">
+<?php echo \BazantikPhotoGallery\Plugin::content_target_open(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- pevný řetězec pluginu ?>
 	<?php
 	while ( have_posts() ) :
 		the_post();
@@ -60,6 +61,7 @@ $bazantik_album_id = get_the_ID();
 		endif;
 	endwhile;
 	?>
-</main>
+<?php echo \BazantikPhotoGallery\Plugin::content_target_close(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- pevný řetězec pluginu ?>
+</<?php echo esc_attr( \BazantikPhotoGallery\Plugin::main_tag() ); ?>>
 <?php
 \BazantikPhotoGallery\Plugin::theme_footer();

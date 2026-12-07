@@ -5,7 +5,8 @@ defined( 'ABSPATH' ) || exit;
 
 \BazantikPhotoGallery\Plugin::theme_header();
 ?>
-<main id="primary" class="site-main bazantik-album-container">
+<<?php echo esc_attr( \BazantikPhotoGallery\Plugin::main_tag() ); ?> id="primary" class="site-main bazantik-album-container" tabindex="-1">
+<?php echo \BazantikPhotoGallery\Plugin::content_target_open(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- pevný řetězec pluginu ?>
 	<?php
 	$bazantik_term  = is_tax( 'bazantik_folder' ) ? get_queried_object() : null;
 	$bazantik_state = $bazantik_term instanceof \WP_Term ? \BazantikPhotoGallery\Folder_Access::access( $bazantik_term->term_id ) : 'ok';
@@ -39,6 +40,7 @@ defined( 'ABSPATH' ) || exit;
 		echo \BazantikPhotoGallery\Overview::render( $bazantik_term instanceof \WP_Term ? $bazantik_term->term_id : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escapováno uvnitř
 	}
 	?>
-</main>
+<?php echo \BazantikPhotoGallery\Plugin::content_target_close(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- pevný řetězec pluginu ?>
+</<?php echo esc_attr( \BazantikPhotoGallery\Plugin::main_tag() ); ?>>
 <?php
 \BazantikPhotoGallery\Plugin::theme_footer();
