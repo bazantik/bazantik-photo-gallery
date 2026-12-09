@@ -29,6 +29,7 @@ function bazantik_uninstall_site(): void {
 		'bazantik_deferred_upload',
 		'bazantik_polite_worker',
 		'bazantik_random_filenames',
+		'bazantik_upload_folder',
 		'bazantik_perf_profile',
 		'bazantik_large_size',
 		'bazantik_map_enabled',

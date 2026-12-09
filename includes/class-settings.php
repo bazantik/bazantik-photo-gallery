@@ -18,6 +18,7 @@ final class Settings {
 	public const OPT_DEFERRED  = 'bazantik_deferred_upload';
 	public const OPT_POLITE    = 'bazantik_polite_worker';
 	public const OPT_RANDOM    = 'bazantik_random_filenames';
+	public const OPT_FOLDER    = 'bazantik_upload_folder';
 	public const OPT_PERF      = 'bazantik_perf_profile';
 	public const OPT_LARGE     = 'bazantik_large_size';
 	public const OPT_MAP_MODE  = 'bazantik_map_mode';
@@ -68,6 +69,7 @@ final class Settings {
 		self::OPT_DEFERRED,
 		self::OPT_POLITE,
 		self::OPT_RANDOM,
+		self::OPT_FOLDER,
 		self::OPT_PERF,
 		self::OPT_LARGE,
 		self::OPT_MAP_MODE,
@@ -240,6 +242,10 @@ final class Settings {
 
 	public static function random_filenames(): bool {
 		return self::flag( self::OPT_RANDOM, '', true );
+	}
+
+	public static function upload_folder(): bool {
+		return self::flag( self::OPT_FOLDER, '', true );
 	}
 
 	/**
@@ -621,7 +627,7 @@ final class Settings {
 	}
 
 	public function register_settings(): void {
-		foreach ( [ self::OPT_DEFERRED, self::OPT_POLITE, self::OPT_RANDOM, self::OPT_MAP_SWITCH, self::OPT_CREDIT ] as $option ) {
+		foreach ( [ self::OPT_DEFERRED, self::OPT_POLITE, self::OPT_RANDOM, self::OPT_FOLDER, self::OPT_MAP_SWITCH, self::OPT_CREDIT ] as $option ) {
 			register_setting(
 				self::GROUP,
 				$option,
@@ -836,6 +842,12 @@ final class Settings {
 						__( 'Random file names', 'bazantik-photo-gallery' ),
 						__( 'Files uploaded to an album get a random name so they cannot be guessed from the URL. The photo\'s caption in the lightbox stays based on the original file name.', 'bazantik-photo-gallery' ),
 						self::random_filenames()
+					);
+					$this->checkbox_row(
+						self::OPT_FOLDER,
+						__( 'Separate upload folder', 'bazantik-photo-gallery' ),
+						__( 'Files uploaded to an album are stored in their own folder (wp-content/uploads/bazantik-photo-gallery/…) instead of being mixed with other uploads of your site. They are still sorted by year and month if that is enabled in WordPress. It applies only to new uploads; files already uploaded stay where they are.', 'bazantik-photo-gallery' ),
+						self::upload_folder()
 					);
 					?>
 					<tr>

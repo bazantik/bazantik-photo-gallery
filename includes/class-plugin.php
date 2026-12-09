@@ -52,6 +52,7 @@ final class Plugin {
 		( new Processing_Rest() )->init();
 		( new Processing_Cron() )->init();
 		( new File_Protection() )->init();
+		( new Upload_Folder() )->init();
 		( new Library_Guard() )->init();
 		( new Album_Password() )->init();
 		( new Password_Reveal() )->init();

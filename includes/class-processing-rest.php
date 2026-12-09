@@ -152,7 +152,9 @@ class Processing_Rest {
 			return new \WP_Error( 'bazantik_invalid_poster', __( 'The video preview could not be processed.', 'bazantik-photo-gallery' ), [ 'status' => 400 ] );
 		}
 
+		Upload_Folder::activate();
 		$upload = wp_upload_bits( bin2hex( random_bytes( 10 ) ) . '-poster.jpg', null, $clean );
+		Upload_Folder::deactivate();
 		if ( ! empty( $upload['error'] ) ) {
 			return new \WP_Error( 'bazantik_poster_failed', (string) $upload['error'], [ 'status' => 500 ] );
 		}
