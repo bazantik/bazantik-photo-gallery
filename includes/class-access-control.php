@@ -58,6 +58,10 @@ class Access_Control {
 		if ( ! empty( $existing ) ) {
 			$meta_query[] = $existing;
 		}
+		// Album označené „Hide from overviews“ se nevypisuje v archivu alb ani ve složkách (vlastní adresa a shortcode fungují dál)
+		if ( $query->is_main_query() && ! $query->is_feed() && ( $query->is_post_type_archive( 'bazantik_album' ) || $query->is_tax( 'bazantik_folder' ) ) ) {
+			$meta_query[] = [ 'key' => '_bazantik_hide_overview', 'compare' => 'NOT EXISTS' ];
+		}
 		$query->set( 'meta_query', $meta_query );
 		$query->set( 'bazantik_hide_pw', true );
 

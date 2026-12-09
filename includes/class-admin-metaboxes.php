@@ -254,6 +254,7 @@ class Admin_Metaboxes {
 		$visibility = get_post_meta( $post->ID, '_bazantik_visibility', true ) ?: 'public';
 		$token      = get_post_meta( $post->ID, '_bazantik_secret_token', true );
 		$show_exif  = get_post_meta( $post->ID, '_bazantik_show_exif', true ) !== '0';
+		$hide_overview = '1' === (string) get_post_meta( $post->ID, '_bazantik_hide_overview', true );
 		$map_choice = Settings::album_map_choice( $post->ID );
 		$map_mode   = Settings::map_mode();
 
@@ -307,6 +308,14 @@ class Admin_Metaboxes {
 					<input type="checkbox" name="bazantik_show_exif" value="1" <?php checked( $show_exif ); ?>>
 					<?php esc_html_e( 'Show EXIF data', 'bazantik-photo-gallery' ); ?>
 					</label>
+					</p>
+
+					<p>
+					<label>
+					<input type="checkbox" name="bazantik_hide_overview" value="1" <?php checked( $hide_overview ); ?>>
+					<?php esc_html_e( 'Hide from overviews', 'bazantik-photo-gallery' ); ?>
+					</label>
+					<br><span class="description"><?php esc_html_e( 'The album stays public and works with its own link and the shortcode or block, but it is not listed in the album overview, archive or folders. Administrators and editors still see it there.', 'bazantik-photo-gallery' ); ?></span>
 					</p>
 					
 					<p>
@@ -417,6 +426,11 @@ class Admin_Metaboxes {
 		}
 
 		update_post_meta( $post_id, '_bazantik_show_exif', isset( $_POST['bazantik_show_exif'] ) ? '1' : '0' );
+		if ( isset( $_POST['bazantik_hide_overview'] ) ) {
+			update_post_meta( $post_id, '_bazantik_hide_overview', '1' );
+		} else {
+			delete_post_meta( $post_id, '_bazantik_hide_overview' );
+		}
 		if ( isset( $_POST['bazantik_map_mode'] ) ) {
 			$map_choice = sanitize_key( wp_unslash( $_POST['bazantik_map_mode'] ) );
 			update_post_meta( $post_id, '_bazantik_map_mode', in_array( $map_choice, [ 'inherit', 'on', 'off' ], true ) ? $map_choice : 'inherit' );

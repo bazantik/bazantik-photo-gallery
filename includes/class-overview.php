@@ -199,9 +199,14 @@ class Overview {
 		];
 		if ( ! Folder_Access::is_manager() ) {
 			$args['meta_query'] = [
-				'relation' => 'OR',
-				[ 'key' => '_bazantik_visibility', 'compare' => 'NOT EXISTS' ],
-				[ 'key' => '_bazantik_visibility', 'value' => [ 'public', 'password' ], 'compare' => 'IN' ],
+				'relation' => 'AND',
+				[
+					'relation' => 'OR',
+					[ 'key' => '_bazantik_visibility', 'compare' => 'NOT EXISTS' ],
+					[ 'key' => '_bazantik_visibility', 'value' => [ 'public', 'password' ], 'compare' => 'IN' ],
+				],
+				// Album označené „Hide from overviews“ se ve výpisech nevypisuje (meta se při vypnutí maže)
+				[ 'key' => '_bazantik_hide_overview', 'compare' => 'NOT EXISTS' ],
 			];
 		}
 

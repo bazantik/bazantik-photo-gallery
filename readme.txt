@@ -5,7 +5,7 @@ Tags: gallery, photo gallery, photography, albums, exif
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,9 @@ Only settings, scheduled tasks and stored folder passwords are removed. Albums, 
 
 == Changelog ==
 
+= 1.0.5 =
+* New: album option "Hide from overviews" (the album stays public but is not listed).
+
 = 1.0.4 =
 * New: new album uploads go to their own folder, wp-content/uploads/bazantik-photo-gallery/ (can be turned off in Settings).
 
@@ -114,7 +117,7 @@ Only settings, scheduled tasks and stored folder passwords are removed. Albums, 
 * Fixed: "Skip to content" link on album, folder and gallery pages (block themes, and Avada and other classic themes).
 
 = 1.0.2 =
-* Changed: the ISO / shutter / aperture / focal length strip in the photo information panel is hidden when a photo has none of these values.
+* Changed: the exposure strip is hidden when a photo has no exposure data.
 
 = 1.0.1 =
 * Fixed: a nested folder no longer jumps to the top of the folder list after saving an album.
