@@ -42,17 +42,22 @@
     }
     
     function initBazantikGallery() {
-        const grid = document.querySelector('.bazantik-justified-grid');
-        if (!grid) return;
-        grid.classList.remove('bazantik-nojs'); // záložní rozložení bez JavaScriptu už není potřeba
+        const grids = Array.from(document.querySelectorAll('.bazantik-justified-grid'));
+        if (!grids.length) return;
+        grids.forEach(g => g.classList.remove('bazantik-nojs')); // záložní rozložení bez JavaScriptu už není potřeba
         
-        const allItems = Array.from(grid.querySelectorAll('.bazantik-grid-item')).map(item => {
+        // Aktivní galerie: lightbox listuje jen v rámci jejích fotek (při otevření z jiné galerie se seznamy přepnou, viz activateGrid)
+        let grid = grids[0];
+        
+        function parseTileData(tile) {
             try {
-                return sanitizeMedia(JSON.parse(item.getAttribute('data-media')));
+                return sanitizeMedia(JSON.parse(tile.getAttribute('data-media')));
             } catch (e) {
                 return {};
             }
-        });
+        }
+        
+        const allItems = Array.from(grid.querySelectorAll('.bazantik-grid-item')).map(parseTileData);
         
         // ==========================================
         // 1. JUSTIFIED GRID ALGORITHM
@@ -60,8 +65,24 @@
         // Lightbox pracuje jen s hotovými fotkami; nehotové (rozostřené) dlaždice jsou pouze v mřížce
         const items = allItems.filter(m => m && m.type !== 'pending');
         
+        // Rozměry dlaždic se čtou z jejich dat (poměr stran se u dlaždice nemění)
+        const tileDims = new WeakMap();
+        function dimsOf(tile) {
+            let d = tileDims.get(tile);
+            if (!d) {
+                const data = parseTileData(tile) || {};
+                d = { w: data.width || 3, h: data.height || 2 };
+                tileDims.set(tile, d);
+            }
+            return d;
+        }
+        
         function layoutJustifiedGrid() {
-            const containerWidth = Math.floor(grid.getBoundingClientRect().width) || grid.clientWidth;
+            grids.forEach(layoutGrid);
+        }
+        
+        function layoutGrid(g) {
+            const containerWidth = Math.floor(g.getBoundingClientRect().width) || g.clientWidth;
             if (containerWidth <= 0) return;
             
             const isMobile = window.innerWidth <= 768;
@@ -78,17 +99,15 @@
                 if (targetHeight > 200) targetHeight = 200;
             }
             
-            const gridItems = Array.from(grid.querySelectorAll('.bazantik-grid-item'));
+            const gridItems = Array.from(g.querySelectorAll('.bazantik-grid-item'));
             if (gridItems.length === 0) return;
             
             let currentRow = [];
             let currentRowWidth = 0;
             
-            gridItems.forEach((item, index) => {
-                const data = allItems[index] || {};
-                const w = data.width || 3;
-                const h = data.height || 2;
-                const aspect = w / h;
+            gridItems.forEach((item) => {
+                const dims = dimsOf(item);
+                const aspect = dims.w / dims.h;
                 
                 const itemWidthAtTarget = targetHeight * aspect;
                 currentRow.push({ item, aspect, width: itemWidthAtTarget });
@@ -2373,29 +2392,29 @@
         document.addEventListener('webkitfullscreenchange', onFullscreenChange);
         
         let lastTileOpenAt = 0;
-        function openTile(index) {
-            if (allItems[index] && allItems[index].type === 'pending') return;
+        function openTile(tile) {
+            if (tile.classList.contains('bazantik-grid-item--pending')) return;
             lastTileOpenAt = performance.now();
-            openLightbox(allItems.slice(0, index).filter(m => m && m.type !== 'pending').length);
+            openLightboxForTile(tile);
         }
-        grid.querySelectorAll('.bazantik-grid-item').forEach((elem, index) => {
+        grids.forEach(g => g.querySelectorAll('.bazantik-grid-item').forEach((elem) => {
             elem.addEventListener('click', (e) => {
                 e.preventDefault();
                 if (performance.now() - lastTileOpenAt < 400) return;
-                openTile(index);
+                openTile(elem);
             });
-        });
+        }));
         
         // Chrome / Opera na Androidu občas po zavření lightboxu pro krátké klepnutí `click` nevyvolají:
         // když ke klepnutí na dlaždici `click` do 80 ms nepřijde, lightbox otevřeme z pointerup
-        (function () {
+        grids.forEach(function (g) {
             let tap = null;
-            grid.addEventListener('pointerdown', (e) => {
+            g.addEventListener('pointerdown', (e) => {
                 if (e.pointerType !== 'touch' || !e.isPrimary) { tap = null; return; }
                 const tile = e.target.closest ? e.target.closest('.bazantik-grid-item') : null;
                 tap = tile ? { tile: tile, x: e.clientX, y: e.clientY, t: performance.now() } : null;
             });
-            grid.addEventListener('pointerup', (e) => {
+            g.addEventListener('pointerup', (e) => {
                 if (!tap || e.pointerType !== 'touch') return;
                 const t = tap;
                 tap = null;
@@ -2403,13 +2422,11 @@
                 const downAt = performance.now();
                 setTimeout(() => {
                     if (lastTileOpenAt >= downAt - 5 || (modal && modal.classList.contains('is-active'))) return;
-                    const tiles = Array.prototype.slice.call(grid.querySelectorAll('.bazantik-grid-item'));
-                    const idx = tiles.indexOf(t.tile);
-                    if (idx >= 0) openTile(idx);
+                    if (t.tile.parentNode) openTile(t.tile);
                 }, 80);
             });
-            grid.addEventListener('pointercancel', () => { tap = null; });
-        })();
+            g.addEventListener('pointercancel', () => { tap = null; });
+        });
         
         // Ovládání mřížky klávesnicí: hotové dlaždice jsou fokusovatelné a Enter / mezerník otevře lightbox
         function makeTileAccessible(tile) {
@@ -2420,12 +2437,14 @@
             tile.setAttribute('role', 'button');
             if (caption) tile.setAttribute('aria-label', caption);
         }
-        grid.querySelectorAll('.bazantik-grid-item').forEach(makeTileAccessible);
-        grid.addEventListener('keydown', (e) => {
-            if ((e.key !== 'Enter' && e.key !== ' ') || e.target === null || !e.target.classList) return;
-            if (!e.target.classList.contains('bazantik-grid-item')) return;
-            e.preventDefault();
-            e.target.click();
+        grids.forEach(g => {
+            g.querySelectorAll('.bazantik-grid-item').forEach(makeTileAccessible);
+            g.addEventListener('keydown', (e) => {
+                if ((e.key !== 'Enter' && e.key !== ' ') || e.target === null || !e.target.classList) return;
+                if (!e.target.classList.contains('bazantik-grid-item')) return;
+                e.preventDefault();
+                e.target.click();
+            });
         });
         
         if (btnClose) btnClose.addEventListener('click', closeLightbox);
@@ -2456,15 +2475,9 @@
         // ==========================================
         // PRŮBĚŽNÉ DOPLŇOVÁNÍ NEHOTOVÝCH DLAŽDIC (bez obnovení stránky)
         // ==========================================
-        function parseTileData(tile) {
-            try {
-                return sanitizeMedia(JSON.parse(tile.getAttribute('data-media')));
-            } catch (e) {
-                return {};
-            }
-        }
-        
         function openLightboxForTile(tile) {
+            const owner = tile.closest('.bazantik-justified-grid');
+            if (owner && owner !== grid) activateGrid(owner);
             const domIndex = Array.from(grid.querySelectorAll('.bazantik-grid-item')).indexOf(tile);
             if (domIndex < 0 || !allItems[domIndex] || allItems[domIndex].type === 'pending') return;
             openLightbox(allItems.slice(0, domIndex).filter(m => m && m.type !== 'pending').length);
@@ -2489,11 +2502,17 @@
             }
         }
         
-        function applyFragment(html) {
+        // Přepne lightbox na jinou galerii na stránce: listuje se výhradně v jejích fotkách
+        function activateGrid(g) {
+            grid = g;
+            rebuildItemLists();
+        }
+        
+        function applyFragment(g, html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
             let changed = false;
             
-            grid.querySelectorAll('.bazantik-grid-item--pending').forEach(tile => {
+            g.querySelectorAll('.bazantik-grid-item--pending').forEach(tile => {
                 const id = tile.getAttribute('data-attachment-id');
                 if (!id) return;
                 
@@ -2523,7 +2542,7 @@
                 const id = src.getAttribute('data-attachment-id');
                 if (!id) return;
                 let existing = null;
-                grid.querySelectorAll('.bazantik-grid-item').forEach(t => { if (t.getAttribute('data-attachment-id') === id) existing = t; });
+                g.querySelectorAll('.bazantik-grid-item').forEach(t => { if (t.getAttribute('data-attachment-id') === id) existing = t; });
                 if (existing) {
                     anchor = existing;
                     return;
@@ -2539,14 +2558,14 @@
                 if (anchor) {
                     anchor.after(added);
                 } else {
-                    grid.insertBefore(added, grid.firstElementChild);
+                    g.insertBefore(added, g.firstElementChild);
                 }
                 anchor = added;
                 changed = true;
             });
             
             // Aktualizace upozornění nad mřížkou
-            const prev = grid.previousElementSibling;
+            const prev = g.previousElementSibling;
             const pageNotice = prev && prev.classList.contains('bazantik-processing-notice') ? prev : null;
             const newNotice = doc.querySelector('.bazantik-processing-notice');
             if (pageNotice) {
@@ -2556,26 +2575,26 @@
                     pageNotice.remove();
                 }
             } else if (newNotice) {
-                grid.parentNode.insertBefore(document.importNode(newNotice, true), grid);
+                g.parentNode.insertBefore(document.importNode(newNotice, true), g);
             }
             
             if (changed) {
-                rebuildItemLists();
-                layoutJustifiedGrid();
+                if (g === grid) rebuildItemLists(); // seznamy ostatních galerií se přepočítají při jejich otevření
+                layoutGrid(g);
             }
         }
         
-        function startPendingWatcher() {
-            const albumId = grid.getAttribute('data-album-id');
+        function startPendingWatcher(g) {
+            const albumId = g.getAttribute('data-album-id');
             if (!albumId || !window.bazantikConfig || !bazantikConfig.homeUrl) return;
             const hasNotice = () => {
-                const prev = grid.previousElementSibling;
+                const prev = g.previousElementSibling;
                 return !!(prev && prev.classList.contains('bazantik-processing-notice'));
             };
-            if (!grid.querySelector('.bazantik-grid-item--pending') && !hasNotice()) return;
+            if (!g.querySelector('.bazantik-grid-item--pending') && !hasNotice()) return;
             
             // Autor alba (koncept, náhled) vidí aktuální stav bez mezipaměti, proto se ptáme častěji
-            const isEditor = grid.hasAttribute('data-bazantik-editor');
+            const isEditor = g.hasAttribute('data-bazantik-editor');
             const accessKey = new URLSearchParams(window.location.search).get('key');
             const startedAt = Date.now();
             const MAX_MS = 30 * 60 * 1000; // po 30 minutách se přestaneme dotazovat
@@ -2600,12 +2619,12 @@
                     
                     const res = await fetch(url.toString(), { credentials: 'same-origin', cache: 'no-store' });
                     if (res.ok) {
-                        applyFragment(await res.text());
+                        applyFragment(g, await res.text());
                     }
                 } catch (err) {}
                 
                 // Dotazujeme se, dokud je v mřížce nehotová dlaždice nebo server hlásí, že album ještě není kompletní
-                if (grid.querySelector('.bazantik-grid-item--pending') || hasNotice()) {
+                if (g.querySelector('.bazantik-grid-item--pending') || hasNotice()) {
                     schedule();
                 }
             }
@@ -2619,6 +2638,7 @@
         function handleBrokenTile(img) {
             const tile = img.closest('.bazantik-grid-item');
             if (!tile || !tile.parentNode) return;
+            const owner = tile.closest('.bazantik-justified-grid');
             
             if (!img.dataset.bazantikRetried) {
                 // První selhání: zkusíme načíst znovu (může jít o výpadek sítě)
@@ -2635,8 +2655,8 @@
             const removeTile = () => {
                 if (!tile.parentNode) return;
                 tile.remove();
-                rebuildItemLists();
-                layoutJustifiedGrid();
+                if (owner === grid) rebuildItemLists();
+                if (owner) layoutGrid(owner);
             };
             const probeUrl = (img.currentSrc || img.src || '').split('?')[0];
             if (!probeUrl || !window.fetch) { removeTile(); return; }
@@ -2645,24 +2665,24 @@
                 .catch(() => {});
         }
         
-        grid.addEventListener('error', (e) => {
+        grids.forEach(g => g.addEventListener('error', (e) => {
             if (e.target && e.target.tagName === 'IMG') handleBrokenTile(e.target);
-        }, true);
+        }, true));
         
         window.addEventListener('load', () => {
-            grid.querySelectorAll('.bazantik-grid-item img').forEach((img) => {
+            grids.forEach(g => g.querySelectorAll('.bazantik-grid-item img').forEach((img) => {
                 if (img.complete && img.currentSrc && img.naturalWidth === 0) handleBrokenTile(img);
-            });
+            }));
         });
         
         // Pojistka proti rozházené mřížce: kdykoli se změní šířka kontejneru (např. přepnutí rozvržení Avady
         // mezi počítačem a tabletem, i když je otevřený lightbox), mřížka se přepočítá znovu
-        if (window.ResizeObserver) {
-            let observedWidth = grid.clientWidth;
+        if (window.ResizeObserver) grids.forEach(g => {
+            let observedWidth = g.clientWidth;
             let recentLayouts = [];
             new ResizeObserver(() => {
-                if (Math.abs(grid.clientWidth - observedWidth) > 1) {
-                    observedWidth = grid.clientWidth;
+                if (Math.abs(g.clientWidth - observedWidth) > 1) {
+                    observedWidth = g.clientWidth;
                     // Pojistka proti zacyklení: když přepočet mřížky sám mění šířku kontejneru a znovu se spouští,
                     // po čtyřech přepočtech za 1,5 s se přestane reagovat (změnu okna zachytí resize a orientationchange)
                     const now = Date.now();
@@ -2671,12 +2691,12 @@
                         return;
                     }
                     recentLayouts.push(now);
-                    layoutJustifiedGrid();
+                    layoutGrid(g);
                 }
-            }).observe(grid);
-        }
+            }).observe(g);
+        });
         
-        startPendingWatcher();
+        grids.forEach(startPendingWatcher);
         
         // Skrytý boční panel a sbalená lišta nesmí být dostupné čtečkám ani klávesnici (aria-hidden + inert)
         function setRegionHidden(el, hidden) {

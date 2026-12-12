@@ -11,6 +11,11 @@
 		"albumId": {
 			"type": "integer",
 			"default": 0
+		},
+		"display": {
+			"type": "string",
+			"enum": [ "grid", "card" ],
+			"default": "grid"
 		}
 	}
 }

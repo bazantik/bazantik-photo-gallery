@@ -5,7 +5,7 @@ Tags: gallery, photo gallery, photography, albums, exif
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,9 @@ Only settings, scheduled tasks and stored folder passwords are removed. Albums, 
 
 == Changelog ==
 
+= 1.0.6 =
+* Changed: every embedded album now shows a full gallery; display="card" gives a link card.
+
 = 1.0.5 =
 * New: album option "Hide from overviews" (the album stays public but is not listed).
 
@@ -116,11 +119,8 @@ Only settings, scheduled tasks and stored folder passwords are removed. Albums, 
 = 1.0.3 =
 * Fixed: "Skip to content" link on album, folder and gallery pages (block themes, and Avada and other classic themes).
 
-= 1.0.2 =
-* Changed: the exposure strip is hidden when a photo has no exposure data.
-
-= 1.0.1 =
-* Fixed: a nested folder no longer jumps to the top of the folder list after saving an album.
+= 1.0.1 - 1.0.2 =
+* Minor fixes (exposure strip, nested folder order).
 
 = 1.0.0 =
 * First public release.

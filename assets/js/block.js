@@ -14,6 +14,10 @@
              albumId: {
                  type: 'integer',
                  default: 0
+             },
+             display: {
+                 type: 'string',
+                 default: 'grid'
              }
          },
          edit: function (props) {
@@ -54,7 +58,16 @@
                                      value: albumId,
                                      options: options,
                                      onChange: onChangeAlbumId,
-                               })
+                               }),
+                         el(SelectControl, {
+                             label: __('Display', 'bazantik-photo-gallery'),
+                             value: props.attributes.display === 'card' ? 'card' : 'grid',
+                             options: [
+                                 { value: 'grid', label: __('Photo grid with lightbox', 'bazantik-photo-gallery') },
+                                 { value: 'card', label: __('Card linking to the album', 'bazantik-photo-gallery') }
+                             ],
+                             onChange: function (v) { props.setAttributes({ display: v === 'card' ? 'card' : 'grid' }); }
+                         })
                      )
                  ),
                  el(

@@ -135,12 +135,10 @@ class Shortcodes_Blocks {
 		return new \WP_REST_Response( $albums, 200 );
 	}
 
-	/** Na stránce už je (nebo je rezervováno místo pro) plná galerie; další alba se vykreslí jako karty. */
-	private static bool $gallery_rendered = false;
-
 	public function render_album_shortcode( array $atts ): string {
-		$parsed  = shortcode_atts( [ 'id' => 0 ], $atts, 'bazantik_album' );
+		$parsed  = shortcode_atts( [ 'id' => 0, 'display' => 'grid' ], $atts, 'bazantik_album' );
 		$post_id = absint( $parsed['id'] );
+		$display = 'card' === strtolower( (string) $parsed['display'] ) ? 'card' : 'grid';
 
 		if ( ! $post_id || 'bazantik_album' !== get_post_type( $post_id ) ) {
 			return '';
@@ -160,8 +158,6 @@ class Shortcodes_Blocks {
 			}
 
 			if ( post_password_required( $post_id ) ) {
-				// Formulář hesla drží místo plné galerie na stránce (po zadání hesla se na stejném místě vykreslí galerie, další alba jsou karty)
-				self::$gallery_rendered = true;
 				// Formulář vrací návštěvníka na tuto stránku (viz Album_Password)
 				$form = get_the_password_form( $post_id );
 				return '<div class="bazantik-password-form-wrapper">' . $form . '</div>';
@@ -192,11 +188,10 @@ class Shortcodes_Blocks {
 
 		ob_start();
 
-		if ( self::$gallery_rendered && ! isset( $_GET['bazantik_fragment'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- veřejný odlehčený výstup, nic se neukládá
-			// Další album na téže stránce: mřížka a lightbox počítají s jednou galerií na stránku, proto se vykreslí jako karta s odkazem
+		if ( 'card' === $display && ! isset( $_GET['bazantik_fragment'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- veřejný odlehčený výstup, nic se neukládá
+			// Kompaktní karta s odkazem na stránku alba (volitelně display="card")
 			echo $this->render_album_card( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- výstup je již escapovaný
 		} else {
-			self::$gallery_rendered = true;
 			echo '<div class="bazantik-album-embed">';
 			$this->render_gallery_markup( $post_id );
 			echo '</div>';
@@ -205,7 +200,7 @@ class Shortcodes_Blocks {
 	}
 
 	/**
-	 * Karta alba s odkazem (použije se, když je na stránce víc alb: lightbox počítá s jednou galerií na stránku).
+	 * Karta alba s odkazem (použije se při display="card").
 	 */
 	private function render_album_card( int $album_id ): string {
 		$cover_id = (int) get_post_meta( $album_id, '_bazantik_cover_id', true );
@@ -251,7 +246,8 @@ class Shortcodes_Blocks {
 			'editor_script'   => 'bazantik-block-editor',
 			'render_callback' => function ( array $attributes ): string {
 				$album_id = absint( $attributes['albumId'] ?? 0 );
-				return $album_id > 0 ? $this->render_album_shortcode( [ 'id' => $album_id ] ) : '';
+				$display  = 'card' === ( $attributes['display'] ?? 'grid' ) ? 'card' : 'grid';
+				return $album_id > 0 ? $this->render_album_shortcode( [ 'id' => $album_id, 'display' => $display ] ) : '';
 			},
 		] );
 	}
