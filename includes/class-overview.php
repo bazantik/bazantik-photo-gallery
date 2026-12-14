@@ -375,4 +375,43 @@ class Overview {
 		return '<a href="' . esc_url( $link ) . '" class="bazantik-album-card bazantik-folder-card"><div class="bazantik-album-card-cover">' . $cover . '</div>'
 			. '<div class="bazantik-album-card-meta"><div class="bazantik-album-card-title">' . $badge . esc_html( $term->name ) . '</div>' . $stats . '</div></a>';
 	}
+
+	/**
+	 * Karta alba vloženého shortcodem (display="card"); zaheslované album bez odemčení se ukáže jako zamčená karta.
+	 */
+	public static function embed_album_card( int $album_id ): string {
+		self::$context_folder = 0;
+		return '<div class="bazantik-albums-archive-grid bazantik-albums-archive-grid--embedded">' . self::album_card( $album_id, false ) . '</div>';
+	}
+
+	/**
+	 * Složka vložená shortcodem nebo blokem: jedna karta (card) nebo výpis obsahu složky (grid).
+	 * Neexistující složku, skrytou složku bez platného odkazu a prázdnou veřejnou složku návštěvník nevidí;
+	 * zaheslovaná složka se ukáže jako zamčená karta s odkazem na stránku složky (heslo se zadává tam).
+	 */
+	public static function embed_folder( int $term_id, string $display ): string {
+		$term = get_term( $term_id, Folder_Access::TAX );
+		if ( ! $term instanceof \WP_Term ) {
+			return '';
+		}
+
+		$admin  = Folder_Access::is_manager();
+		$access = Folder_Access::access( $term_id );
+		if ( 'denied' === $access ) {
+			return '';
+		}
+		if ( ! $admin && 'public' === Folder_Access::visibility( $term_id ) && empty( self::album_ids( $term_id ) ) && empty( self::listable_children( $term_id ) ) ) {
+			return '';
+		}
+
+		if ( 'grid' === $display && 'ok' === $access ) {
+			return self::render( $term_id, true );
+		}
+
+		$html = '<div class="bazantik-albums-archive-grid bazantik-albums-archive-grid--embedded">' . self::folder_card( $term_id, $admin ) . '</div>';
+		if ( 'public' !== Folder_Access::visibility( $term_id ) ) {
+			Folder_Access::mark_nocache();
+		}
+		return $html;
+	}
 }

@@ -5,7 +5,7 @@ Tags: gallery, photo gallery, photography, albums, exif
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,10 @@ Only settings, scheduled tasks and stored folder passwords are removed. Albums, 
 
 == Changelog ==
 
+= 1.0.8 =
+* New: shortcode `[bazantik_folder id="5" display="card|grid"]` and a folder block.
+* Fixed: a password album embedded as a card shows a locked card.
+
 = 1.0.7 =
 * New: optionally replace JPEG/HEIC originals with a WebP (3840 or 2560 px) to save space, optionally removing GPS or EXIF.
 * New: hidden-in-overviews filter in the album list; hidden albums get noindex.
@@ -114,14 +118,5 @@ Only settings, scheduled tasks and stored folder passwords are removed. Albums, 
 = 1.0.6 =
 * Changed: every embedded album now shows a full gallery; display="card" gives a link card.
 
-= 1.0.5 =
-* New: album option "Hide from overviews".
-
-= 1.0.4 =
-* New: album uploads go to their own folder, uploads/bazantik-photo-gallery/ (optional).
-
-= 1.0.3 =
-* Fixed: "Skip to content" link on plugin pages.
-
-= 1.0.0 - 1.0.2 =
-* First release, minor fixes.
+= 1.0.0 - 1.0.5 =
+* First release and minor improvements.

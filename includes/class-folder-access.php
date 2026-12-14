@@ -285,7 +285,7 @@ class Folder_Access {
 		}
 		$post = is_singular() ? get_post() : null;
 		return $post instanceof \WP_Post
-			&& ( has_shortcode( $post->post_content, 'bazantik_albums_archive' ) || has_shortcode( $post->post_content, 'bazantik_album' ) || has_block( 'bazantik-photo-gallery/album-embed', $post ) );
+			&& ( has_shortcode( $post->post_content, 'bazantik_albums_archive' ) || has_shortcode( $post->post_content, 'bazantik_album' ) || has_shortcode( $post->post_content, 'bazantik_folder' ) || has_block( 'bazantik-photo-gallery/album-embed', $post ) || has_block( 'bazantik-photo-gallery/folder-embed', $post ) );
 	}
 
 	public function enforce(): void {
@@ -547,6 +547,10 @@ class Folder_Access {
 		self::ensure_token( $term->term_id );
 		$link     = self::secret_link( $term );
 
+		echo '<tr class="form-field"><th scope="row"><label for="bazantik_folder_shortcode">' . esc_html__( 'Folder ID and shortcode', 'bazantik-photo-gallery' ) . '</label></th><td>';
+		echo '<input type="text" readonly class="large-text bazantik-select-on-click" id="bazantik_folder_shortcode" value="' . esc_attr( '[bazantik_folder id="' . (int) $term->term_id . '"]' ) . '">';
+		echo '<p class="description">' . esc_html( sprintf( /* translators: %d: folder ID */ __( 'Folder ID: %d. Paste the shortcode into any page to show a card linking to this folder (add display="grid" to show its contents).', 'bazantik-photo-gallery' ), (int) $term->term_id ) ) . '</p>';
+		echo '</td></tr>';
 		echo '<tr class="form-field"><th scope="row"><label for="bazantik_folder_visibility">' . esc_html__( 'Folder privacy', 'bazantik-photo-gallery' ) . '</label></th><td>';
 		echo $this->fields_html( $vis ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escapováno uvnitř
 		echo '</td></tr>';
@@ -819,11 +823,15 @@ class Folder_Access {
 	 * @return array<string,string>
 	 */
 	public function add_column( array $columns ): array {
+		$columns['bazantik_id']      = __( 'ID', 'bazantik-photo-gallery' );
 		$columns['bazantik_privacy'] = __( 'Privacy', 'bazantik-photo-gallery' );
 		return $columns;
 	}
 
 	public function render_column( string $content, string $column, int $term_id ): string {
+		if ( 'bazantik_id' === $column ) {
+			return (string) $term_id;
+		}
 		if ( 'bazantik_privacy' !== $column ) {
 			return $content;
 		}

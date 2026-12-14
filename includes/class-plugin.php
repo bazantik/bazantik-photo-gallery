@@ -72,7 +72,7 @@ final class Plugin {
 		$has_block     = is_a( $post, 'WP_Post' ) && has_block( 'bazantik-photo-gallery/album-embed', $post );
 
 		$has_album_embed = $has_block || ( is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'bazantik_album' ) );
-		$has_overview    = is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'bazantik_albums_archive' );
+		$has_overview    = is_a( $post, 'WP_Post' ) && ( has_shortcode( $post->post_content, 'bazantik_albums_archive' ) || has_shortcode( $post->post_content, 'bazantik_folder' ) || has_block( 'bazantik-photo-gallery/folder-embed', $post ) );
 
 		// Plné assety (lightbox, mapa) jen tam, kde se album skutečně otevírá; přehledy alb a složek potřebují jen styly karet
 		if ( is_singular( 'bazantik_album' ) || $has_album_embed ) {

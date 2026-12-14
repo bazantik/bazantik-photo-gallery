@@ -12,6 +12,7 @@ class Shortcodes_Blocks {
 	public function init(): void {
 		add_shortcode( 'bazantik_album', [ $this, 'render_album_shortcode' ] );
 		add_shortcode( 'bazantik_albums_archive', [ $this, 'render_archive_shortcode' ] );
+		add_shortcode( 'bazantik_folder', [ $this, 'render_folder_shortcode' ] );
 		add_action( 'init', [ $this, 'register_block' ] );
 		add_action( 'rest_api_init', [ $this, 'register_rest_routes' ] );
 		add_action( 'template_redirect', [ $this, 'maybe_render_fragment' ], 1 );
@@ -98,6 +99,15 @@ class Shortcodes_Blocks {
 	public function register_rest_routes(): void {
 		register_rest_route(
 			'bazantik-photo-gallery/v1',
+			'/folders',
+			[
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'get_folders_for_block' ],
+				'permission_callback' => fn(): bool => current_user_can( 'edit_posts' ),
+			]
+		);
+		register_rest_route(
+			'bazantik-photo-gallery/v1',
 			'/albums',
 			[
 				'methods'             => \WP_REST_Server::READABLE,
@@ -158,6 +168,9 @@ class Shortcodes_Blocks {
 			}
 
 			if ( post_password_required( $post_id ) ) {
+				if ( 'card' === $display ) {
+					return Overview::embed_album_card( $post_id ); // zamčená karta s odkazem na album, heslo se zadává tam
+				}
 				// Formulář vrací návštěvníka na tuto stránku (viz Album_Password)
 				$form = get_the_password_form( $post_id );
 				return '<div class="bazantik-password-form-wrapper">' . $form . '</div>';
@@ -226,6 +239,41 @@ class Shortcodes_Blocks {
 		return Overview::render( 0, true );
 	}
 
+	/**
+	 * [bazantik_folder id="5" display="card|grid"]: karta složky (výchozí) nebo výpis jejího obsahu.
+	 *
+	 * @param array<string,mixed> $atts
+	 */
+	public function render_folder_shortcode( array $atts ): string {
+		$parsed  = shortcode_atts( [ 'id' => 0, 'display' => 'card' ], $atts, 'bazantik_folder' );
+		$term_id = absint( $parsed['id'] );
+		$display = 'grid' === strtolower( (string) $parsed['display'] ) ? 'grid' : 'card';
+		if ( ! $term_id ) {
+			return '';
+		}
+		Plugin::get_instance()->enqueue_styles();
+		return Overview::embed_folder( $term_id, $display );
+	}
+
+	public function get_folders_for_block(): \WP_REST_Response {
+		$terms = get_terms( [ 'taxonomy' => Folder_Access::TAX, 'hide_empty' => false, 'number' => 300 ] );
+		$out   = [];
+		foreach ( is_array( $terms ) ? $terms : [] as $term ) {
+			$names = [ $term->name ];
+			foreach ( get_ancestors( $term->term_id, Folder_Access::TAX, 'taxonomy' ) as $ancestor_id ) {
+				$ancestor = get_term( (int) $ancestor_id, Folder_Access::TAX );
+				if ( $ancestor instanceof \WP_Term ) {
+					array_unshift( $names, $ancestor->name );
+				}
+			}
+			$vis   = Folder_Access::visibility( $term->term_id );
+			$icon  = 'public' === $vis ? '🟢' : ( 'unlisted' === $vis ? '🔗' : '🔒' );
+			$out[] = [ 'id' => (int) $term->term_id, 'title' => $icon . ' ' . implode( ' › ', $names ) ];
+		}
+		usort( $out, static fn( array $a, array $b ): int => strcmp( $a['title'], $b['title'] ) );
+		return new \WP_REST_Response( $out, 200 );
+	}
+
 	public function register_block(): void {
 		if ( ! function_exists( 'register_block_type' ) ) {
 			return;
@@ -248,6 +296,20 @@ class Shortcodes_Blocks {
 				$album_id = absint( $attributes['albumId'] ?? 0 );
 				$display  = 'card' === ( $attributes['display'] ?? 'grid' ) ? 'card' : 'grid';
 				return $album_id > 0 ? $this->render_album_shortcode( [ 'id' => $album_id, 'display' => $display ] ) : '';
+			},
+		] );
+
+		register_block_type( 'bazantik-photo-gallery/folder-embed', [
+			'title'           => __( 'Bazantik Photo Gallery folder', 'bazantik-photo-gallery' ),
+			'category'        => 'media',
+			'icon'            => 'portfolio',
+			'attributes'      => [
+				'folderId' => [ 'type' => 'integer', 'default' => 0 ],
+				'display'  => [ 'type' => 'string', 'enum' => [ 'card', 'grid' ], 'default' => 'card' ],
+			],
+			'editor_script'   => 'bazantik-block-editor',
+			'render_callback' => function ( array $attributes ): string {
+				return $this->render_folder_shortcode( [ 'id' => absint( $attributes['folderId'] ?? 0 ), 'display' => (string) ( $attributes['display'] ?? 'card' ) ] );
 			},
 		] );
 	}
