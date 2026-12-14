@@ -466,7 +466,12 @@ final class Processing_Queue {
 					$original = $converted;
 				}
 			}
-			$old_meta  = wp_get_attachment_metadata( $id );
+			// Zdrojový HEIC (pokud existuje) a plán nahrazení originálu se zjišťují před zpracováním
+			$heic_source = (string) wp_get_original_image_path( $id );
+			if ( ! preg_match( '/\.hei[cf]$/i', $heic_source ) || ! is_file( $heic_source ) ) {
+				$heic_source = '';
+			}
+			$old_meta    = wp_get_attachment_metadata( $id );
 			$old_files = self::generated_files( is_array( $old_meta ) ? $old_meta : [], $original );
 
 			update_attached_file( $id, $original );
@@ -505,12 +510,19 @@ final class Processing_Queue {
 
 			self::delete_stale_files( $old_files, $new_meta, $original );
 
+			// Velikost originálu se změří dřív, než ho případné nahrazení smaže
+			$original_bytes = (int) filesize( $original );
+			$plan           = Original_Replacer::plan( $id );
+			if ( null !== $plan ) {
+				Original_Replacer::replace( $id, $original, $heic_source, $new_meta, $plan );
+			}
+
 			delete_post_meta( $id, Processing_Status::META_ERROR );
 			delete_post_meta( $id, Processing_Status::META_STARTED );
 			// Měření pro testovací report: doba zpracování, velikost originálu, špička paměti procesu
 			$usage = function_exists( 'getrusage' ) ? getrusage() : [];
 			update_post_meta( $id, '_bazantik_proc_ms', (int) round( ( microtime( true ) - $started_at ) * 1000 ) );
-			update_post_meta( $id, '_bazantik_proc_mb', (int) round( (int) filesize( $original ) / 1048576 ) );
+			update_post_meta( $id, '_bazantik_proc_mb', (int) round( $original_bytes / 1048576 ) );
 			update_post_meta( $id, '_bazantik_proc_rss', ! empty( $usage['ru_maxrss'] ) ? (int) round( $usage['ru_maxrss'] / 1024 ) : 0 );
 			update_post_meta( $id, '_bazantik_proc_done', time() );
 

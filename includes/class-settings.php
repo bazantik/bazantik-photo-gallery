@@ -21,6 +21,10 @@ final class Settings {
 	public const OPT_FOLDER    = 'bazantik_upload_folder';
 	public const OPT_PERF      = 'bazantik_perf_profile';
 	public const OPT_LARGE     = 'bazantik_large_size';
+	public const OPT_ORIG_MODE   = 'bazantik_originals_mode';
+	public const OPT_ORIG_PX     = 'bazantik_originals_px';
+	public const OPT_ORIG_META   = 'bazantik_originals_meta';
+	public const OPT_ORIG_CHOICE = 'bazantik_originals_choice';
 	public const OPT_MAP_MODE  = 'bazantik_map_mode';
 	public const OPT_MAP_SRC   = 'bazantik_map_provider';
 	public const OPT_TILE_URL  = 'bazantik_map_tile_url';
@@ -72,6 +76,10 @@ final class Settings {
 		self::OPT_FOLDER,
 		self::OPT_PERF,
 		self::OPT_LARGE,
+		self::OPT_ORIG_MODE,
+		self::OPT_ORIG_PX,
+		self::OPT_ORIG_META,
+		self::OPT_ORIG_CHOICE,
 		self::OPT_MAP_MODE,
 		self::OPT_MAP_SRC,
 		self::OPT_TILE_URL,
@@ -238,6 +246,27 @@ final class Settings {
 	/** Delší strana velké verze fotky (px): 3840 (výchozí) nebo 2560. Platí pro nově zpracované fotky. */
 	public static function large_size(): int {
 		return 2560 === (int) get_option( self::OPT_LARGE, 3840 ) ? 2560 : 3840;
+	}
+
+	/** Co se stane s nahraným originálem: 'keep' (výchozí) nebo 'replace' (po zpracování ho nahradí zmenšený WebP). */
+	public static function originals_mode(): string {
+		return 'replace' === get_option( self::OPT_ORIG_MODE, 'keep' ) ? 'replace' : 'keep';
+	}
+
+	/** Největší delší strana (px) WebP, který nahradí originál: 3840 (výchozí) nebo 2560. */
+	public static function originals_px(): int {
+		return 2560 === (int) get_option( self::OPT_ORIG_PX, 3840 ) ? 2560 : 3840;
+	}
+
+	/** Metadata v nahrazeném souboru: 'keep' (vše), 'gps' (bez polohy, výchozí) nebo 'all' (bez EXIF). */
+	public static function originals_meta(): string {
+		$value = (string) get_option( self::OPT_ORIG_META, 'gps' );
+		return in_array( $value, [ 'keep', 'all' ], true ) ? $value : 'gps';
+	}
+
+	/** Smí editor alba volbu originálů změnit při nahrávání? */
+	public static function originals_choice(): bool {
+		return self::flag( self::OPT_ORIG_CHOICE, '', true );
 	}
 
 	public static function random_filenames(): bool {
@@ -657,6 +686,39 @@ final class Settings {
 
 		register_setting(
 			self::GROUP,
+			self::OPT_ORIG_MODE,
+			[
+				'type'              => 'string',
+				'sanitize_callback' => static fn( $value ): string => 'replace' === $value ? 'replace' : 'keep',
+			]
+		);
+		register_setting(
+			self::GROUP,
+			self::OPT_ORIG_PX,
+			[
+				'type'              => 'string',
+				'sanitize_callback' => static fn( $value ): string => '2560' === (string) $value ? '2560' : '3840',
+			]
+		);
+		register_setting(
+			self::GROUP,
+			self::OPT_ORIG_META,
+			[
+				'type'              => 'string',
+				'sanitize_callback' => static fn( $value ): string => in_array( $value, [ 'keep', 'all' ], true ) ? (string) $value : 'gps',
+			]
+		);
+		register_setting(
+			self::GROUP,
+			self::OPT_ORIG_CHOICE,
+			[
+				'type'              => 'string',
+				'sanitize_callback' => [ self::class, 'sanitize_flag' ],
+			]
+		);
+
+		register_setting(
+			self::GROUP,
 			self::OPT_ZOOM,
 			[
 				'type'              => 'string',
@@ -872,6 +934,45 @@ final class Settings {
 							<p class="description"><?php esc_html_e( 'Recommended size for modern hosting is 3840 px. If your hosting has limited disk space or is less powerful and you run into problems when processing photos in albums, try 2560 px.', 'bazantik-photo-gallery' ); ?></p>
 						</td>
 					</tr>
+					<tr>
+						<th scope="row"><label for="bazantik_originals_mode"><?php esc_html_e( 'Original files', 'bazantik-photo-gallery' ); ?></label></th>
+						<td>
+							<select name="<?php echo esc_attr( self::OPT_ORIG_MODE ); ?>" id="bazantik_originals_mode">
+								<option value="keep" <?php selected( self::originals_mode(), 'keep' ); ?>><?php esc_html_e( 'Keep the uploaded originals (default)', 'bazantik-photo-gallery' ); ?></option>
+								<option value="replace" <?php selected( self::originals_mode(), 'replace' ); ?>><?php esc_html_e( 'Replace them with the resized WebP file', 'bazantik-photo-gallery' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'With “Replace”, the uploaded JPEG or HEIC original is deleted after the photo is processed successfully and the generated WebP file becomes the photo\'s original (used for zoom 1:1 and for the Download button). It saves a lot of disk space. This cannot be undone: the original file is permanently lost, so keep your own copies of your photos. It applies only to photos uploaded after you save this setting; photos that are already in albums are not changed. PNG, WebP, AVIF and GIF photos and videos are never replaced. It needs WebP support on the server.', 'bazantik-photo-gallery' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="bazantik_originals_px"><?php esc_html_e( 'Replacement size', 'bazantik-photo-gallery' ); ?></label></th>
+						<td>
+							<select name="<?php echo esc_attr( self::OPT_ORIG_PX ); ?>" id="bazantik_originals_px">
+								<option value="3840" <?php selected( self::originals_px(), 3840 ); ?>><?php esc_html_e( 'up to 3840 px', 'bazantik-photo-gallery' ); ?></option>
+								<option value="2560" <?php selected( self::originals_px(), 2560 ); ?>><?php esc_html_e( 'up to 2560 px', 'bazantik-photo-gallery' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'The longer side of the replacement WebP file. Smaller photos are never enlarged, but they are still converted so that the metadata setting below can be applied.', 'bazantik-photo-gallery' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="bazantik_originals_meta"><?php esc_html_e( 'Metadata in the replacement file', 'bazantik-photo-gallery' ); ?></label></th>
+						<td>
+							<select name="<?php echo esc_attr( self::OPT_ORIG_META ); ?>" id="bazantik_originals_meta">
+								<option value="keep" <?php selected( self::originals_meta(), 'keep' ); ?>><?php esc_html_e( 'Keep all (EXIF and GPS)', 'bazantik-photo-gallery' ); ?></option>
+								<option value="gps" <?php selected( self::originals_meta(), 'gps' ); ?>><?php esc_html_e( 'Remove GPS location', 'bazantik-photo-gallery' ); ?></option>
+								<option value="all" <?php selected( self::originals_meta(), 'all' ); ?>><?php esc_html_e( 'Remove all EXIF data (camera, settings, date, GPS)', 'bazantik-photo-gallery' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'Applies only when originals are replaced. Removed data is also removed from the photo information shown in the lightbox, and it cannot be restored. The capture date is kept internally only to sort the album and is never shown.', 'bazantik-photo-gallery' ); ?></p>
+						</td>
+					</tr>
+					<?php
+					$this->checkbox_row(
+						self::OPT_ORIG_CHOICE,
+						__( 'Original files: choice in the album editor', 'bazantik-photo-gallery' ),
+						__( 'Lets people who edit an album override the three “Original files” settings above (keep or replace, size, metadata) for the photos they upload, using the switch under the album\'s upload field. When this is off, that switch is disabled and every upload follows the “Original files” settings on this page. It does not affect any other setting.', 'bazantik-photo-gallery' ),
+						self::originals_choice()
+					);
+					?>
 				</table>
 
 				<h2 class="title"><?php esc_html_e( 'Display for visitors', 'bazantik-photo-gallery' ); ?></h2>
@@ -903,7 +1004,7 @@ final class Settings {
 						<td>
 							<select name="<?php echo esc_attr( self::OPT_ZOOM ); ?>" id="bazantik_mobile_zoom">
 								<option value="4k" <?php selected( self::mobile_zoom_default(), '4k' ); ?>><?php esc_html_e( 'Lightbox version (faster, saves mobile data)', 'bazantik-photo-gallery' ); ?></option>
-								<option value="original" <?php selected( self::mobile_zoom_default(), 'original' ); ?>><?php esc_html_e( 'Full original (sharpest, up to tens of MB depending on the photo when zooming in)', 'bazantik-photo-gallery' ); ?></option>
+								<option value="original" <?php selected( self::mobile_zoom_default(), 'original' ); ?>><?php esc_html_e( 'Largest available (sharpest, up to tens of MB depending on the photo when zooming in)', 'bazantik-photo-gallery' ); ?></option>
 							</select>
 							<p class="description"><?php esc_html_e( 'Applies to phones and narrow windows. Visitors can choose differently in the lightbox (Settings tab). On a computer the full original is always used when zooming in.', 'bazantik-photo-gallery' ); ?></p>
 							<p>

@@ -19,6 +19,43 @@
         sync();
     }() );
 
+    // Velikost a metadata náhradního souboru jsou neaktivní, dokud se originály nenahrazují.
+    // Neaktivní pole se neodesílá, proto za něj nastoupí skrytý se stejnou hodnotou (uložená volba se neztratí).
+    ( function () {
+        var mode = document.getElementById( 'bazantik_originals_mode' );
+        if ( ! mode ) {
+            return;
+        }
+        var selects = [ document.getElementById( 'bazantik_originals_px' ), document.getElementById( 'bazantik_originals_meta' ) ];
+        var shadows = [];
+        function sync() {
+            var off = 'replace' !== mode.value;
+            for ( var i = 0; i < selects.length; i++ ) {
+                var select = selects[ i ];
+                if ( ! select ) {
+                    continue;
+                }
+                select.disabled = off;
+                if ( off && ! shadows[ i ] ) {
+                    shadows[ i ] = document.createElement( 'input' );
+                    shadows[ i ].type = 'hidden';
+                    shadows[ i ].name = select.name;
+                    select.parentNode.insertBefore( shadows[ i ], select.nextSibling );
+                }
+                if ( shadows[ i ] ) {
+                    shadows[ i ].value = select.value;
+                    shadows[ i ].disabled = ! off;
+                }
+                var row = select.closest( 'tr' );
+                if ( row ) {
+                    row.style.opacity = off ? '.55' : '';
+                }
+            }
+        }
+        mode.addEventListener( 'change', sync );
+        sync();
+    }() );
+
     // Pole poskytovatele map se zobrazují podle vybrané předvolby
     ( function () {
         var provider = document.getElementById( 'bazantik_map_provider' );

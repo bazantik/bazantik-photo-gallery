@@ -494,7 +494,7 @@ class Shortcodes_Blocks {
 			];
 
 			// Bez mapy u alba se JPEG stahuje přes Download (bez GPS); JPEG převedený z HEIC vždy (aby dostal EXIF z HEIC); ostatní formáty zůstávají na přímém odkazu
-			if ( ! $is_video && 'image/jpeg' === $mime && ( ! $show_map || Download::has_heic_source( $media_id ) ) ) {
+			if ( ! $is_video && ( ( 'image/jpeg' === $mime && ( ! $show_map || Download::has_heic_source( $media_id ) ) ) || ( 'image/webp' === $mime && Original_Replacer::is_replaced( $media_id ) && ! $show_map ) ) ) {
 				$item_data['download'] = Download::url( $album_id, $media_id );
 			}
 

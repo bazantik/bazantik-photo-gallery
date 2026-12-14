@@ -124,6 +124,21 @@
 .bazantik-sort-toolbar .bazantik-admin-tip {
     flex-basis: 100%;
 }
+.bazantik-orig-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    margin: 10px 0 0;
+}
+.bazantik-orig-options label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.bazantik-orig-options .bazantik-admin-tip {
+    flex-basis: 100%;
+}
 /* Zpracování fotek na pozadí: panel s postupem */
 .bazantik-processing-panel {
     margin: 0 0 12px;

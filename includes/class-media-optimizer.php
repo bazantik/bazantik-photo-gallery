@@ -19,7 +19,7 @@ class Media_Optimizer {
 	}
 
 	/** Umí editor obrázků na tomto serveru zapisovat WebP? */
-	private static function webp_supported(): bool {
+	public static function webp_supported(): bool {
 		static $supported = null;
 		if ( null === $supported ) {
 			$supported = wp_image_editor_supports( [ 'mime_type' => 'image/webp' ] );

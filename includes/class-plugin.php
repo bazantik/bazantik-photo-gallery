@@ -46,6 +46,7 @@ final class Plugin {
 		( new Admin_Metaboxes() )->init();
 		( new Shortcodes_Blocks() )->init();
 		( new Deferred_Upload() )->init();
+		( new Original_Replacer() )->init();
 		( new Processing_Admin() )->init();
 		( new Settings() )->init();
 		( new Overview_Sort() )->init();

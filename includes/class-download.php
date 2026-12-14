@@ -48,8 +48,12 @@ class Download {
 		}
 
 		$album_media = array_map( 'absint', explode( ',', (string) get_post_meta( $album_id, '_bazantik_media_ids', true ) ) );
-		if ( ! in_array( $attachment_id, $album_media, true ) || 'image/jpeg' !== get_post_mime_type( $attachment_id ) ) {
+		$mime = (string) get_post_mime_type( $attachment_id );
+		if ( ! in_array( $attachment_id, $album_media, true ) || ( 'image/jpeg' !== $mime && ( 'image/webp' !== $mime || ! Original_Replacer::is_replaced( $attachment_id ) ) ) ) {
 			$this->fail( 404 );
+		}
+		if ( 'image/webp' === $mime ) {
+			$this->serve_webp( $attachment_id, $album_id );
 		}
 
 		$path = function_exists( 'wp_get_original_image_path' ) ? (string) wp_get_original_image_path( $attachment_id ) : '';
@@ -129,6 +133,43 @@ class Download {
 	}
 
 	/**
+	 * Stažení fotky, jejímž originálem je WebP vytvořený pluginem (po nahrazení originálu). U alba bez mapy se vynulují GPS údaje.
+	 */
+	private function serve_webp( int $attachment_id, int $album_id ): void {
+		$uploads = wp_get_upload_dir();
+		$base    = realpath( (string) $uploads['basedir'] );
+		$real    = realpath( (string) get_attached_file( $attachment_id ) );
+		if ( false === $real || false === $base || 0 !== strpos( $real, $base . DIRECTORY_SEPARATOR ) || ! is_file( $real ) || (int) filesize( $real ) > 67108864 ) {
+			$this->fail( 404 );
+		}
+
+		$data = (string) file_get_contents( $real );
+		if ( ! Settings::album_shows_map( $album_id ) ) {
+			$data = Original_Replacer::scrub_webp( $data );
+			if ( null === $data ) {
+				$this->fail( 500 );
+			}
+		}
+
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		nocache_headers();
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+		@ini_set( 'zlib.output_compression', '0' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.IniSet.Risky
+
+		status_header( 200 );
+		header( 'Content-Type: image/webp' );
+		header( 'Content-Length: ' . strlen( $data ) );
+		header( 'Content-Disposition: attachment; filename="' . self::header_filename( $attachment_id, $real, true ) . '"; filename*=UTF-8\'\'' . rawurlencode( self::header_filename( $attachment_id, $real, false ) ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo $data; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- binární data obrázku
+		exit;
+	}
+
+	/**
 	 * Má fotka vedle sebe původní HEIC? Výsledek se uloží do meta (0/1), aby se soubory nekontrolovaly při každém zobrazení.
 	 */
 	public static function has_heic_source( int $attachment_id ): bool {
@@ -147,7 +188,7 @@ class Download {
 	/**
 	 * Zdrojový HEIC převedeného JPEG: buď je stále původním souborem přílohy, nebo (po zpracování, kdy se původním souborem stane JPEG) leží vedle se stejným základem názvu.
 	 */
-	private static function find_heic_source( string $path, string $jpeg ): string {
+	public static function find_heic_source( string $path, string $jpeg ): string {
 		if ( preg_match( '/\.hei[cf]$/i', $path ) && is_file( $path ) ) {
 			return $path;
 		}
@@ -161,9 +202,9 @@ class Download {
 	}
 
 	/**
-	 * Segment APP1 s EXIF z původního HEIC (bez GPS, orientace 1, protože převedené pixely už jsou otočené). Prázdný řetězec = nelze.
+	 * TIFF blok EXIF z původního HEIC s orientací 1 (převedené pixely už jsou otočené). Prázdný řetězec = nelze.
 	 */
-	private static function heic_exif_segment( string $heic, bool $keep_gps = false ): string {
+	public static function heic_exif_tiff( string $heic ): string {
 		if ( ! class_exists( '\Imagick' ) ) {
 			return '';
 		}
@@ -187,22 +228,38 @@ class Download {
 		if ( false === $start ) {
 			return '';
 		}
-		$tiff = substr( $blob, $start );
-		$le   = 'II' === substr( $tiff, 0, 2 );
+		return self::normalize_orientation( substr( $blob, $start ) );
+	}
+
+	/**
+	 * Nastaví v EXIF (TIFF blok) orientaci 1; nečitelný blok vrátí beze změny.
+	 */
+	public static function normalize_orientation( string $tiff ): string {
+		$le = 'II' === substr( $tiff, 0, 2 );
 		if ( strlen( $tiff ) < 16 ) {
-			return '';
+			return $tiff;
 		}
 		$ifd0 = (int) unpack( $le ? 'V' : 'N', substr( $tiff, 4, 4 ) )[1];
 		if ( $ifd0 + 2 > strlen( $tiff ) ) {
-			return '';
+			return $tiff;
 		}
 		$count = (int) unpack( $le ? 'v' : 'n', substr( $tiff, $ifd0, 2 ) )[1];
 		for ( $i = 0; $i < $count && $ifd0 + 2 + 12 * ( $i + 1 ) <= strlen( $tiff ); $i++ ) {
 			$e = $ifd0 + 2 + 12 * $i;
 			if ( 0x0112 === (int) unpack( $le ? 'v' : 'n', substr( $tiff, $e, 2 ) )[1] ) {
-				$tiff = substr_replace( $tiff, pack( $le ? 'v' : 'n', 1 ), $e + 8, 2 );
-				break;
+				return substr_replace( $tiff, pack( $le ? 'v' : 'n', 1 ), $e + 8, 2 );
 			}
+		}
+		return $tiff;
+	}
+
+	/**
+	 * Segment APP1 s EXIF z původního HEIC (bez GPS, orientace 1, protože převedené pixely už jsou otočené). Prázdný řetězec = nelze.
+	 */
+	private static function heic_exif_segment( string $heic, bool $keep_gps = false ): string {
+		$tiff = self::heic_exif_tiff( $heic );
+		if ( strlen( $tiff ) < 16 ) {
+			return '';
 		}
 		$payload = $keep_gps ? "Exif\0\0" . $tiff : self::scrub_exif( "Exif\0\0" . $tiff );
 		if ( null === $payload || strlen( $payload ) > 65533 ) {
@@ -345,7 +402,7 @@ class Download {
 	/**
 	 * Vynuluje GPS IFD (tag 0x8825 v IFD0) a jeho hodnoty uložené mimo záznam; velikost a offsety se nemění.
 	 */
-	private static function scrub_exif( string $payload ): ?string {
+	public static function scrub_exif( string $payload ): ?string {
 		$tiff = substr( $payload, 6 );
 		$len  = strlen( $tiff );
 		if ( $len < 8 ) {

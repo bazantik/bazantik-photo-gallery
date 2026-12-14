@@ -14,8 +14,50 @@ class Admin_Metaboxes {
 		// Sloupce v přehledu alb (Soukromí a Počet fotek)
 		add_filter( 'manage_bazantik_album_posts_columns', [ $this, 'add_admin_columns' ] );
 		add_action( 'manage_bazantik_album_posts_custom_column', [ $this, 'render_admin_columns' ], 10, 2 );
+		add_action( 'restrict_manage_posts', [ $this, 'render_overview_filter' ], 10, 2 );
+		add_action( 'pre_get_posts', [ $this, 'apply_overview_filter' ] );
 		add_action( 'quick_edit_custom_box', [ $this, 'render_quick_edit' ], 10, 2 );
 		add_action( 'save_post_bazantik_album', [ $this, 'save_quick_edit' ], 20, 2 );
+	}
+
+	/**
+	 * Volby originálů pod textem nad zónou nahrávání. Pole nemají atribut name, takže se neukládají s albem;
+	 * hodnoty se posílají jen s nahrávanými soubory (admin-gallery.js). Globální nastavení je výchozí stav.
+	 */
+	private function render_originals_options(): void {
+		$locked  = ! Settings::originals_choice() || ! Media_Optimizer::webp_supported();
+		$keep    = 'keep' === Settings::originals_mode();
+		$tooltip = Media_Optimizer::webp_supported()
+			? __( 'This choice is disabled in the plugin settings. Every upload follows the global setting.', 'bazantik-photo-gallery' )
+			: __( 'Replacing originals needs WebP support on the server, which is not available.', 'bazantik-photo-gallery' );
+		?>
+		<div class="bazantik-orig-options" id="bazantik-orig-options" data-locked="<?php echo $locked ? '1' : '0'; ?>"<?php echo $locked ? ' title="' . esc_attr( $tooltip ) . '"' : ''; ?>>
+			<label class="bazantik-orig-keep">
+				<input type="checkbox" id="bazantik-orig-keep" <?php checked( $keep ); ?> <?php disabled( $locked ); ?>>
+				<?php esc_html_e( 'Keep original files', 'bazantik-photo-gallery' ); ?>
+				<strong id="bazantik-orig-state"><?php echo $keep ? esc_html__( 'On', 'bazantik-photo-gallery' ) : esc_html__( 'Off', 'bazantik-photo-gallery' ); ?></strong>
+			</label>
+			<label>
+				<?php esc_html_e( 'Replace with WebP', 'bazantik-photo-gallery' ); ?>
+				<select id="bazantik-orig-px" <?php disabled( $locked || $keep ); ?>>
+					<option value="3840" <?php selected( Settings::originals_px(), 3840 ); ?>><?php esc_html_e( 'up to 3840 px', 'bazantik-photo-gallery' ); ?></option>
+					<option value="2560" <?php selected( Settings::originals_px(), 2560 ); ?>><?php esc_html_e( 'up to 2560 px', 'bazantik-photo-gallery' ); ?></option>
+				</select>
+			</label>
+			<label>
+				<?php esc_html_e( 'Metadata', 'bazantik-photo-gallery' ); ?>
+				<select id="bazantik-orig-meta" <?php disabled( $locked || $keep ); ?>>
+					<option value="keep" <?php selected( Settings::originals_meta(), 'keep' ); ?>><?php esc_html_e( 'Keep all (EXIF and GPS)', 'bazantik-photo-gallery' ); ?></option>
+					<option value="gps" <?php selected( Settings::originals_meta(), 'gps' ); ?>><?php esc_html_e( 'Remove GPS location', 'bazantik-photo-gallery' ); ?></option>
+					<option value="all" <?php selected( Settings::originals_meta(), 'all' ); ?>><?php esc_html_e( 'Remove all EXIF data', 'bazantik-photo-gallery' ); ?></option>
+				</select>
+			</label>
+			<p class="bazantik-admin-tip" id="bazantik-orig-warning" <?php echo $keep ? 'hidden' : ''; ?>><?php esc_html_e( 'The uploaded JPEG or HEIC originals will be deleted after processing and replaced with the smaller WebP files. This cannot be undone. It applies to photos uploaded from now on.', 'bazantik-photo-gallery' ); ?></p>
+			<?php if ( $locked ) : ?>
+				<p class="bazantik-admin-tip"><?php echo esc_html( $tooltip ); ?></p>
+			<?php endif; ?>
+		</div>
+		<?php
 	}
 
 	public function enqueue_admin_assets( string $hook ): void {
@@ -33,6 +75,8 @@ class Admin_Metaboxes {
 					'defaultIcon' => includes_url( 'images/media/default.png' ),
 					'strings' => [
 						'close'             => __( 'Close', 'bazantik-photo-gallery' ),
+						'on'                => __( 'On', 'bazantik-photo-gallery' ),
+						'off'               => __( 'Off', 'bazantik-photo-gallery' ),
 						'selectMedia'       => __( 'Select photos and videos for the album', 'bazantik-photo-gallery' ),
 						'addToAlbum'        => __( 'Add to album', 'bazantik-photo-gallery' ),
 						'setCover'          => __( 'Set as album cover', 'bazantik-photo-gallery' ),
@@ -124,6 +168,7 @@ class Admin_Metaboxes {
 		<input type="hidden" name="bazantik_cover_id" id="bazantik_cover_id" value="<?php echo esc_attr( (string) $cover_id ); ?>">
 		<div class="bazantik-actions" style="margin-bottom:12px;">
 		<p class="bazantik-admin-tip"><strong><?php esc_html_e( 'To get the most out of Bazantik Photo Gallery, upload photos using this field:', 'bazantik-photo-gallery' ); ?></strong></p>
+		<?php $this->render_originals_options(); ?>
 		</div>
 		<?php
 		// Fotky nahrané do tohoto alba v posledních hodinách, které v seznamu chybí (např. zavřený panel během nahrávání)
@@ -315,7 +360,7 @@ class Admin_Metaboxes {
 					<input type="checkbox" name="bazantik_hide_overview" value="1" <?php checked( $hide_overview ); ?>>
 					<?php esc_html_e( 'Hide from overviews', 'bazantik-photo-gallery' ); ?>
 					</label>
-					<br><span class="description"><?php esc_html_e( 'The album stays public and works with its own link and the shortcode or block, but it is not listed in the album overview, archive or folders. Administrators and editors still see it there.', 'bazantik-photo-gallery' ); ?></span>
+					<br><span class="description"><?php esc_html_e( 'The album stays public and works with its own link and the shortcode or block, but it is not listed in the album overview, archive or folders. Administrators and editors still see it there. The album page is also excluded from the sitemap and marked noindex for search engines.', 'bazantik-photo-gallery' ); ?></span>
 					</p>
 					
 					<p>
@@ -339,7 +384,7 @@ class Admin_Metaboxes {
 					<?php echo esc_html( 'original' === Settings::mobile_zoom_default() ? __( 'Use plugin setting (currently original)', 'bazantik-photo-gallery' ) : __( 'Use plugin setting (currently lightbox version)', 'bazantik-photo-gallery' ) ); ?>
 					</option>
 					<option value="4k" <?php selected( Settings::album_zoom_choice( $post->ID ), '4k' ); ?>><?php esc_html_e( 'Lightbox version (saves data)', 'bazantik-photo-gallery' ); ?></option>
-					<option value="original" <?php selected( Settings::album_zoom_choice( $post->ID ), 'original' ); ?>><?php esc_html_e( 'Full original (sharpest)', 'bazantik-photo-gallery' ); ?></option>
+					<option value="original" <?php selected( Settings::album_zoom_choice( $post->ID ), 'original' ); ?>><?php esc_html_e( 'Largest available (sharpest)', 'bazantik-photo-gallery' ); ?></option>
 					</select>
 					<br><span class="description">
 					<?php
@@ -504,6 +549,56 @@ class Admin_Metaboxes {
 		}
 	}
 
+	/** Hodnota filtru „Overviews“ ze seznamu alb: '' (vše), 'public' nebo 'hidden'. */
+	private function overview_filter_value(): string {
+		$value = sanitize_key( wp_unslash( $_GET['bazantik_overview'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- jen čtecí filtr seznamu
+		return in_array( $value, [ 'public', 'hidden' ], true ) ? $value : '';
+	}
+
+	public function render_overview_filter( string $post_type, string $which = 'top' ): void {
+		if ( 'bazantik_album' !== $post_type || 'top' !== $which ) {
+			return;
+		}
+		$current = $this->overview_filter_value();
+		$options = [
+			''       => __( 'All albums', 'bazantik-photo-gallery' ),
+			'public' => __( 'Listed in overviews', 'bazantik-photo-gallery' ),
+			'hidden' => __( 'Hidden from overviews', 'bazantik-photo-gallery' ),
+		];
+		echo '<label for="bazantik_overview" style="margin:0 4px 0 8px;line-height:30px;">' . esc_html__( 'Overviews:', 'bazantik-photo-gallery' ) . '</label>';
+		echo '<select name="bazantik_overview" id="bazantik_overview">';
+		foreach ( $options as $value => $label ) {
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $current, $value, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select>';
+	}
+
+	public function apply_overview_filter( \WP_Query $query ): void {
+		if ( ! is_admin() || ! $query->is_main_query() || 'bazantik_album' !== $query->get( 'post_type' ) ) {
+			return;
+		}
+		$current = $this->overview_filter_value();
+		if ( '' === $current ) {
+			return;
+		}
+
+		$condition = 'hidden' === $current
+			? [ 'key' => '_bazantik_hide_overview', 'value' => '1', 'compare' => '=' ]
+			: [
+				'relation' => 'OR',
+				[ 'key' => '_bazantik_hide_overview', 'compare' => 'NOT EXISTS' ],
+				[ 'key' => '_bazantik_hide_overview', 'value' => '1', 'compare' => '!=' ],
+			];
+
+		// Případný cizí meta_query zůstane zachován jako vnořená skupina s AND
+		$existing   = (array) $query->get( 'meta_query', [] );
+		$meta_query = [ 'relation' => 'AND', $condition ];
+		if ( ! empty( $existing ) ) {
+			$meta_query[] = $existing;
+		}
+		$query->set( 'meta_query', $meta_query );
+	}
+
 	public function add_admin_columns( array $columns ): array {
 		$new_columns = [];
 		foreach ( $columns as $key => $title ) {
@@ -531,6 +626,9 @@ class Admin_Metaboxes {
 			$token = (string) get_post_meta( $post_id, '_bazantik_secret_token', true );
 			$link  = '' !== $token ? add_query_arg( 'key', $token, (string) get_permalink( $post_id ) ) : '';
 			echo '<span class="bazantik-vis" data-vis="' . esc_attr( (string) $vis ) . '" data-link="' . esc_attr( $link ) . '">' . esc_html( $labels[ $vis ] ?? $vis ) . '</span>';
+			if ( '1' === (string) get_post_meta( $post_id, '_bazantik_hide_overview', true ) ) {
+				echo '<br><span class="description">🙈 ' . esc_html__( 'Hidden from overviews', 'bazantik-photo-gallery' ) . '</span>';
+			}
 		} elseif ( 'bazantik_cover' === $column ) {
 			$cover_id = (int) get_post_meta( $post_id, '_bazantik_cover_id', true );
 			if ( ! $cover_id ) {

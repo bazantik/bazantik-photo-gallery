@@ -144,9 +144,18 @@ class Access_Control {
 	public function exclude_from_sitemaps( array $args, string $post_type ): array {
 		if ( 'bazantik_album' === $post_type ) {
 			$args['meta_query'] = [
-				'relation' => 'OR',
-				[ 'key' => '_bazantik_visibility', 'compare' => 'NOT EXISTS' ],
-				[ 'key' => '_bazantik_visibility', 'value' => 'public', 'compare' => '=' ],
+				'relation' => 'AND',
+				[
+					'relation' => 'OR',
+					[ 'key' => '_bazantik_visibility', 'compare' => 'NOT EXISTS' ],
+					[ 'key' => '_bazantik_visibility', 'value' => 'public', 'compare' => '=' ],
+				],
+				// Album s volbou „Hide from overviews“ se do sitemapy nedostane (indexují se stránky, do kterých je vložené)
+				[
+					'relation' => 'OR',
+					[ 'key' => '_bazantik_hide_overview', 'compare' => 'NOT EXISTS' ],
+					[ 'key' => '_bazantik_hide_overview', 'value' => '1', 'compare' => '!=' ],
+				],
 			];
 			$args['has_password'] = false;
 			$hidden = Folder_Access::hidden_album_ids();
@@ -212,6 +221,9 @@ class Access_Control {
 			if ( 'public' !== $visibility || Folder_Access::album_only_restricted( (int) get_the_ID() ) ) {
 				$robots['noindex']  = true;
 				$robots['nofollow'] = true;
+			} elseif ( '1' === (string) get_post_meta( (int) get_the_ID(), '_bazantik_hide_overview', true ) ) {
+				// Skryté v přehledech = bez indexace vlastní adresy, odkazy se ale sledují
+				$robots['noindex'] = true;
 			}
 		}
 		return $robots;

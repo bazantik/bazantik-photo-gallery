@@ -623,6 +623,32 @@ jQuery(document).ready(function ($) {
                 }
             });
 
+            // Přepínač a roletky originálů pod textem nad zónou nahrávání
+            const origBox = document.getElementById('bazantik-orig-options');
+            const origKeep = document.getElementById('bazantik-orig-keep');
+            const origPx = document.getElementById('bazantik-orig-px');
+            const origMeta = document.getElementById('bazantik-orig-meta');
+            const origState = document.getElementById('bazantik-orig-state');
+            const origWarning = document.getElementById('bazantik-orig-warning');
+            const bazantikOriginalsSync = function () {
+                if (!origBox || !origKeep || origBox.getAttribute('data-locked') === '1') return;
+                const keep = origKeep.checked;
+                if (origPx) origPx.disabled = keep;
+                if (origMeta) origMeta.disabled = keep;
+                if (origState) origState.textContent = keep ? t('on', 'On') : t('off', 'Off');
+                if (origWarning) origWarning.hidden = keep;
+            };
+            const bazantikOriginalsParams = function () {
+                if (!origBox || !origKeep || origBox.getAttribute('data-locked') === '1') return null;
+                if (origKeep.checked) return { bazantik_orig_mode: 'keep' };
+                return {
+                    bazantik_orig_mode: 'replace',
+                    bazantik_orig_px: origPx ? origPx.value : '3840',
+                    bazantik_orig_meta: origMeta ? origMeta.value : 'gps'
+                };
+            };
+            if (origKeep) origKeep.addEventListener('change', bazantikOriginalsSync);
+
             // Každý soubor má klíč nahrání, který se při opakování po chybě nemění; server podle něj nevytvoří druhou kopii
             if (bazantikUploader.uploader) {
                 bazantikUploader.uploader.bind('BeforeUpload', function (up, f) {
@@ -632,7 +658,11 @@ jQuery(document).ready(function ($) {
                     if (!uploadKeys.has(k)) {
                         uploadKeys.set(k, (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)));
                     }
-                    up.settings.multipart_params = Object.assign({}, up.settings.multipart_params, { bazantik_upload_key: uploadKeys.get(k) });
+                    const extra = { bazantik_upload_key: uploadKeys.get(k) };
+                    // Volby originálů (jen když je správce v Nastavení povolil); server je znovu ověří
+                    const orig = bazantikOriginalsParams();
+                    if (orig) Object.assign(extra, orig);
+                    up.settings.multipart_params = Object.assign({}, up.settings.multipart_params, extra);
                 });
                 bazantikUploader.uploader.bind('FileUploaded', function (up, f) {
                     const native = f && typeof f.getNative === 'function' ? f.getNative() : null;
